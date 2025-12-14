@@ -1,0 +1,177 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      background: #000;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    video {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    
+    .controls {
+      position: fixed;
+      bottom: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 1000;
+      background: rgba(0, 0, 0, 0.8);
+      padding: 10px;
+      border-radius: 8px;
+      backdrop-filter: blur(10px);
+    }
+    .controls.hidden { display: none; }
+    
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: white;
+      min-width: 70px;
+    }
+    
+    #startBtn {
+      background: #4CAF50;
+    }
+    
+    #startBtn:hover:not(:disabled) {
+      background: #45a049;
+    }
+    
+    #stopBtn {
+      background: #f44336;
+    }
+    
+    #stopBtn:hover:not(:disabled) {
+      background: #da190b;
+    }
+    
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+  </style>
+</head>
+<body>
+  <video id="cam" autoplay muted playsinline></video>
+  
+  <div class="controls hidden" id="controls">
+    <button id="startBtn" onclick="startRecording()">Start</button>
+    <button id="stopBtn" onclick="stopRecording()" disabled>Stop</button>
+  </div>
+
+  <script>
+    let mediaRecorder;
+    let recordedChunks = [];
+    let stream;
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const controls = document.getElementById('controls');
+
+    // Initialize webcam
+    navigator.mediaDevices.getUserMedia({ 
+      video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: true 
+    })
+      .then(s => {
+        stream = s;
+        const video = document.getElementById('cam');
+        video.srcObject = stream;
+      })
+      .catch(err => {
+        console.error('Webcam access failed:', err);
+        alert('Unable to access webcam: ' + err.message);
+      });
+
+    function startRecording() {
+      recordedChunks = [];
+      // Prefer VP9 if available, otherwise let the browser pick
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : undefined;
+
+      mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+
+      mediaRecorder.ondataavailable = e => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = saveRecording;
+      mediaRecorder.start();
+      
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    }
+
+    function updateControlsVisibility() {
+      const isFullWidth = window.outerWidth >= (screen.availWidth - 10);
+      const isFullHeight = window.outerHeight >= (screen.availHeight - 10);
+      const show = isFullWidth && isFullHeight;
+      controls.classList.toggle('hidden', !show);
+    }
+
+    // Initial check and on resize
+    window.addEventListener('resize', updateControlsVisibility);
+    window.addEventListener('load', updateControlsVisibility);
+
+    async function saveRecording() {
+      const blob = new Blob(recordedChunks, { type: 'video/webm' });
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+      const filename = `record-${timestamp}`;
+
+      if (window.electronAPI?.saveRecording) {
+        await saveViaElectron(blob, filename);
+      } else {
+        downloadBlob(blob, `${filename}.webm`);
+      }
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    async function saveViaElectron(blob, filename) {
+      const arrayBuffer = await blob.arrayBuffer();
+      await window.electronAPI.saveRecording(filename, arrayBuffer);
+    }
+  </script>
+</body>
+</html>

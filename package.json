@@ -1,0 +1,25 @@
+{
+  "name": "record",
+  "version": "1.0.0",
+  "description": "A simple desktop app for recording your webcam and saving as MP4",
+  "author": "KarthikDaGoat",
+  "main": "electron/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.yourname.record",
+    "win": {
+      "target": "nsis"
+    }
+  }
+}
