@@ -108,20 +108,30 @@
 
     function startRecording() {
       recordedChunks = [];
-      // Prefer VP9 if available, otherwise let the browser pick
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-        ? 'video/webm;codecs=vp9'
-        : undefined;
-
+      // Force VP8 only for maximum compatibility
+      let mimeType = '';
+      if (MediaRecorder.isTypeSupported('video/webm;codecs=vp8')) {
+        mimeType = 'video/webm;codecs=vp8';
+      } else {
+        alert('VP8 codec not supported on this browser. Recording may not work.');
+        mimeType = '';
+      }
       mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
 
       mediaRecorder.ondataavailable = e => {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
 
+      mediaRecorder.onerror = e => {
+        console.error('MediaRecorder error:', e);
+        alert('Recording error: ' + (e.error?.message || e.message || e));
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      };
+
       mediaRecorder.onstop = saveRecording;
       mediaRecorder.start();
-      
+
       startBtn.disabled = true;
       stopBtn.disabled = false;
     }
@@ -151,7 +161,14 @@
       const filename = `record-${timestamp}`;
 
       if (window.electronAPI?.saveRecording) {
-        await saveViaElectron(blob, filename);
+        try {
+          await saveViaElectron(blob, filename);
+        } catch (err) {
+          console.error('Electron saveRecording error:', err);
+          alert('Failed to save recording: ' + (err.message || err));
+          // Also offer to download the raw WebM for debugging
+          downloadBlob(blob, `${filename}-debug.webm`);
+        }
       } else {
         downloadBlob(blob, `${filename}.webm`);
       }

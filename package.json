@@ -10,7 +10,8 @@
     "build": "electron-builder --win"
   },
   "dependencies": {
-    "@ffmpeg-installer/ffmpeg": "^1.1.0"
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "ffmpeg": "^0.0.4"
   },
   "devDependencies": {
     "electron": "^39.2.7",
